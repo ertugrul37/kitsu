@@ -1,0 +1,21 @@
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Machine-specific shortcuts & temp audio/logs
+Kitsu.lnk
+*.log
+*.wav
+*.mp3
+*.db
+*.db-wal
+*.db-shm
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
