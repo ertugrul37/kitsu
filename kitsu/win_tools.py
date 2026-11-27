@@ -1277,6 +1277,7 @@ def find_desktop_item(query: str) -> Optional[Path]:
         return None
     q_clean = " ".join(q_words)
     q_compact = "".join(q_words)
+    q_nums = re.findall(r"\d+", q_clean)
 
     search_roots = [
         (desktop_dir(), 15),           # highest priority: Desktop
@@ -1292,6 +1293,11 @@ def find_desktop_item(query: str) -> Optional[Path]:
         for p in entries:
             n_spaced, n_compact = _norm_filename(p.stem)
             f_spaced, f_compact = _norm_filename(p.name)
+            # If the user asked for a specific number (e.g. "lab 7"), require that number in the filename!
+            if q_nums:
+                file_nums = re.findall(r"\d+", n_spaced)
+                if not all(num in file_nums for num in q_nums):
+                    continue
             score = 0
             if q_compact == n_compact or q_compact == f_compact:
                 score = 100
