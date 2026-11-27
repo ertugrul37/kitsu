@@ -1272,7 +1272,7 @@ def find_desktop_item(query: str) -> Optional[Path]:
         "acar", "ac", "baslat", "calistir", "goster", "onu", "bana", "pdf",
         "belgesini", "belgeyi", "belge", "olan", "ile", "baslayan", "bul",
     }
-    q_words = [w for w in q_spaced.split() if w not in noise_words and len(w) >= 2]
+    q_words = [w for w in q_spaced.split() if w not in noise_words and (len(w) >= 2 or w.isdigit())]
     if not q_words:
         return None
     q_clean = " ".join(q_words)
