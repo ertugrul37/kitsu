@@ -1249,23 +1249,34 @@ def replay_workflow_steps(steps: list, repeat: int = 1, stop_event=None) -> int:
     return loops
 
 
-def find_desktop_item(query: str) -> Optional[Path]:
-    """Fuzzy-match a file, folder, or shortcut (checks Desktop first, then Downloads & Documents)."""
-    from kitsu.config import desktop_dir, download_dir, home_dir
+def _norm_filename(s: str) -> tuple[str, str]:
+    """Normalize Turkish chars and strip hyphens/underscores/punctuation -> (spaced, compact)."""
     tr_map = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
-    q = query.translate(tr_map).lower().strip()
-    if not q:
+    low = s.translate(tr_map).lower()
+    spaced = re.sub(r"[^a-z0-9]+", " ", low).strip()
+    compact = spaced.replace(" ", "")
+    return spaced, compact
+
+
+def find_desktop_item(query: str) -> Optional[Path]:
+    """Fuzzy-match a file, folder, or shortcut ignoring hyphens/underscores/dots (Desktop -> Downloads -> Documents)."""
+    from kitsu.config import desktop_dir, download_dir, home_dir
+    q_spaced, _ = _norm_filename(query)
+    if not q_spaced:
         return None
-    for noise in (
+    wants_pdf = "pdf" in q_spaced.split()
+    noise_words = {
         "masaustundeki", "masaustunden", "masaustunde", "masaustu", "desktop",
         "dosyasini", "dosyayi", "dosya", "klasorunu", "klasoru", "klasor",
-        "oyununu", "oyunu", "kisayolunu", "kisayolu", "acabilir misin",
-        "acar misin", "ac", "baslat", "calistir", "goster", "onu", "bana",
-    ):
-        q = re.sub(rf"\b{re.escape(noise)}\b", " ", q)
-    q = " ".join(q.split()).strip(" .?!,;:")
-    if len(q) < 2:
+        "oyununu", "oyunu", "kisayolunu", "kisayolu", "acabilir", "misin",
+        "acar", "ac", "baslat", "calistir", "goster", "onu", "bana", "pdf",
+        "belgesini", "belgeyi", "belge", "olan", "ile", "baslayan", "bul",
+    }
+    q_words = [w for w in q_spaced.split() if w not in noise_words and len(w) >= 2]
+    if not q_words:
         return None
+    q_clean = " ".join(q_words)
+    q_compact = "".join(q_words)
 
     search_roots = [
         (desktop_dir(), 15),           # highest priority: Desktop
@@ -1273,29 +1284,31 @@ def find_desktop_item(query: str) -> Optional[Path]:
         (home_dir() / "Documents", 0), # fallback: Documents
     ]
     best_score, best_path = 0, None
-    q_words = [w for w in q.split() if len(w) >= 2]
     for root, bonus in search_roots:
         try:
             entries = list(root.iterdir())
         except Exception:
             continue
         for p in entries:
-            n_full = p.name.translate(tr_map).lower()
-            n_stem = p.stem.translate(tr_map).lower()
+            n_spaced, n_compact = _norm_filename(p.stem)
+            f_spaced, f_compact = _norm_filename(p.name)
             score = 0
-            if q == n_stem or q == n_full:
+            if q_compact == n_compact or q_compact == f_compact:
                 score = 100
-            elif n_stem.startswith(q) or n_full.startswith(q):
-                score = 86
-            elif q in n_stem or q in n_full:
+            elif n_spaced.startswith(q_clean) or n_compact.startswith(q_compact):
+                score = 90
+            elif q_clean in n_spaced or q_compact in n_compact or q_compact in f_compact:
+                score = 80
+            elif all(w in n_spaced or w in n_compact for w in q_words):
                 score = 74
-            elif q_words and all(w in n_stem for w in q_words):
-                score = 66
+            elif len(q_words) >= 2 and sum(1 for w in q_words if w in n_spaced or w in n_compact) >= len(q_words) - 1:
+                score = 58
             if score > 0:
-                total = score + bonus
+                ext_bonus = 6 if (wants_pdf and p.suffix.lower() == ".pdf") else (3 if p.suffix.lower() in (".pdf", ".docx", ".xlsx", ".pptx", ".txt") else 0)
+                total = score + bonus + ext_bonus
                 if total > best_score:
                     best_score, best_path = total, p
-    return best_path if best_score >= 65 else None
+    return best_path if best_score >= 60 else None
 
 
 def write_in_app(text: str, app_title: str = "", new_file: bool = False, save: bool = False, press_enter: bool = False) -> str:
