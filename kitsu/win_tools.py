@@ -878,6 +878,14 @@ def _execute_inner(name: str, args: dict) -> tuple[str, Optional[str]]:
         except Exception as e:
             return f"Ekran kaydetme hatasi: {e}", None
 
+    if name == "write_in_app":
+        txt = _s(args, "text") or _s(args, "code") or _s(args, "content")
+        app_t = _s(args, "app_title") or _s(args, "window") or _s(args, "target")
+        nf = bool(args.get("new_file", False))
+        sv = bool(args.get("save", False))
+        ent = bool(args.get("press_enter", False))
+        return write_in_app(txt, app_t, new_file=nf, save=sv, press_enter=ent), None
+
     if name == "system_control":
         act = _s(args, "action")
         st = int(_num(args, "steps", 5))
@@ -1288,6 +1296,63 @@ def find_desktop_item(query: str) -> Optional[Path]:
                 if total > best_score:
                     best_score, best_path = total, p
     return best_path if best_score >= 65 else None
+
+
+def write_in_app(text: str, app_title: str = "", new_file: bool = False, save: bool = False, press_enter: bool = False) -> str:
+    """Focus a target app (e.g. VS Code, Editor, Terminal, Browser) and paste code/text directly inside it."""
+    if not text:
+        return "Yazilacak metin bos."
+    target_win = None
+    q = (app_title or "").strip().lower()
+    skip = {"kitsu", "kitsu - ayarlar", "kitsutoast", "kitsudrop", "program manager"}
+    for w in enum_windows():
+        tl = w.title.strip().lower()
+        if tl in skip:
+            continue
+        if q and q in tl:
+            target_win = w
+            break
+        if not q and target_win is None and (w.rect[2] - w.rect[0]) >= 160:
+            target_win = w
+
+    if target_win is not None:
+        h = _hwnd(target_win.hwnd)
+        if user32.IsIconic(h):
+            user32.ShowWindow(h, SW_RESTORE)
+        user32.SetForegroundWindow(h)
+        time.sleep(0.22)
+        l, t, r, b = target_win.rect
+        tl = target_win.title.lower()
+        # Click inside the editor/content area (offset right for VS Code sidebar)
+        if "visual studio code" in tl or "vscode" in tl or "cursor" in tl:
+            cx = l + int((r - l) * 0.58)
+            cy = t + int((b - t) * 0.45)
+        else:
+            cx = (l + r) // 2
+            cy = t + int((b - t) * 0.50)
+        mouse_click_px(cx, cy, "left", 1)
+        time.sleep(0.10)
+        if new_file:
+            keyboard_hotkey(["ctrl", "n"])
+            time.sleep(0.25)
+
+    try:
+        import pyperclip
+        pyperclip.copy(text)
+        time.sleep(0.06)
+        keyboard_hotkey(["ctrl", "v"])
+    except Exception:
+        keyboard_type_unicode(text)
+
+    if press_enter:
+        time.sleep(0.06)
+        keyboard_press("enter")
+    if save:
+        time.sleep(0.12)
+        keyboard_hotkey(["ctrl", "s"])
+
+    where = target_win.title[:40] if target_win else "aktif pencere"
+    return f"'{where}' icine yazildi ({len(text)} karakter)."
 
 
 def system_control(action: str, steps: int = 5) -> str:

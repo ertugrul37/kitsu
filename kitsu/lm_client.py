@@ -24,6 +24,7 @@ KURAL: Islem istendiginde once mutlaka asagidaki formatta arac cagir, sonuc gelm
 Araclar:
 - open_app: {"target": "Discord"|"Spotify"|"Chrome"|...} (Uygulama icin ASLA URL yazma, adini yaz)
 - open_file: {"path": "Desktop/dosya_adi"|"dosya_adi"} (Masaustundeki dosya, klasor veya kisayolu dogrudan acar; bunun icin ASLA notepad acma!)
+- write_in_app: {"text": "yazilacak kod veya metin", "app_title": "Visual Studio Code"|"", "new_file": false, "save": false, "press_enter": false} (Odaklanilan uygulama/VS Code/Terminal icine kodu veya metni dogrudan yazar!)
 - system_control: {"action": "volume_up"|"volume_down"|"volume_mute"|"volume_max"|"media_play_pause"|"media_next"|"media_prev"|"start_menu"|"show_desktop"|"lock_pc"|"this_pc"|"recycle_bin"|"regedit"|"task_manager"|"control_panel"|"device_manager"|"services"|"windows_update"|"windows_settings"|"sound_settings"|"display_settings"|"network_settings"|"bluetooth_settings"|"sleep_pc", "steps": 5}
 - discord_action: {"action": "join_voice"|"open_server"|"send_channel_message"|"send_dm"|"leave_voice"|"toggle_mute", "server": "", "voice_channel": "", "channel": "", "friend": "", "message": ""}
 - play_youtube: {"query": "sarki/video adi"}
@@ -177,13 +178,15 @@ def call_lm_studio(cfg, model: str, messages: list) -> dict:
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cfg.api_key}"}
 
     def send(msgs):
+        last_u = next((str(m.get("content", "")) for m in reversed(msgs) if m.get("role") == "user"), "").lower()
+        is_code_req = any(k in last_u for k in ("kod", "yaz", "code", "script", "python", "html", "css", "js", "fonksiyon", "class"))
         payload = {
             "model": model,
             "messages": msgs,
             "temperature": cfg.temperature,
             "repeat_penalty": 1.15,
             "frequency_penalty": 0.3,
-            "max_tokens": 220,
+            "max_tokens": 900 if is_code_req else 220,
         }
         return requests.post(url, headers=headers, json=payload, timeout=90)
 
@@ -220,7 +223,7 @@ def _s(v) -> str:
 
 _ONE_SHOT = {
     "open_app", "open_file", "open_folder", "close_folder", "save_screenshot", "create_folder",
-    "play_youtube", "web_search", "find_and_click", "discord_action", "system_control",
+    "play_youtube", "web_search", "find_and_click", "discord_action", "system_control", "write_in_app",
 }
 
 

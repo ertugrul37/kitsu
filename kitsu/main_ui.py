@@ -1550,7 +1550,18 @@ class KitsuApp(QWidget):
             self.voice_handle.set_paused(True)
         live_ctx = self.live_handle.timeline_text() if self.live_handle else ""
         if self.pinned_target_title:
-            live_ctx = f"ODAKLANILAN UYGULAMA PENCERESI: {self.pinned_target_title}\n{live_ctx}".strip()
+            tl = self.pinned_target_title.lower()
+            if any(k in tl for k in ("visual studio code", "vscode", "cursor", "pycharm", "notepad", "sublime")):
+                hint = (f"ODAKLANILAN KOD EDITORU: {self.pinned_target_title}. "
+                        "Kullanici kod veya yazi istediginde ASLA sadece sohbete yazma; "
+                        f"mutlaka write_in_app aracini app_title='{self.pinned_target_title}' ile cagirip kodu dogrudan editorun icine yaz!")
+            elif any(k in tl for k in ("powershell", "cmd", "terminal", "bash")):
+                hint = (f"ODAKLANILAN TERMINAL: {self.pinned_target_title}. "
+                        f"Komut istediginde write_in_app (app_title='{self.pinned_target_title}', press_enter=true) ile dogrudan calistir!")
+            else:
+                hint = (f"ODAKLANILAN UYGULAMA PENCERESI: {self.pinned_target_title}. "
+                        f"Metin veya islem istediginde write_in_app (app_title='{self.pinned_target_title}') veya uygun araci kullan.")
+            live_ctx = f"{hint}\n{live_ctx}".strip()
         cfg, hist, tx = self.cfg, list(self.history), self.agent_q
         hq = queue.Queue()
         self.history_q = hq
@@ -1936,18 +1947,34 @@ class KitsuApp(QWidget):
                 if tw is not None:
                     self.pinned_target_hwnd = tw.hwnd
                     self.pinned_target_title = tw.title
-                    self.status_text = f"Odak: {tw.title[:18]}"
-                    # Focus target window & start live watch if not running, then analyze what's on that app!
+                    tl = tw.title.lower()
+                    if "visual studio code" in tl or "vscode" in tl:
+                        app_short = "VS Code"
+                        greet = "VS Code algilandi ve odaklandim. Ne kodu yazmami istersin?"
+                    elif "cursor" in tl:
+                        app_short = "Cursor"
+                        greet = "Cursor editoru algilandi. Hangi kodu yazayim?"
+                    elif any(k in tl for k in ("powershell", "cmd", "terminal")):
+                        app_short = "Terminal"
+                        greet = "Terminal algilandi. Hangi komutu calistirayim?"
+                    else:
+                        app_short = tw.title[:18]
+                        greet = f"{app_short} algilandi ve odaklandim. Bu ekranda ne yapmami istersin?"
+                    self.status_text = f"Odak: {app_short}"
                     threading.Thread(
                         target=_safe(lambda: win_tools.execute_tool("window_action", {"title": tw.title, "action": "focus"})),
                         daemon=True,
                     ).start()
                     if self.live_handle is None:
                         self.toggle_live()
-                    self.submit_prompt(
-                        f"Su an odaklandigin '{tw.title}' uygulamasini kisaca analiz et ve burada ne yapabilecegimi 1 kisa cumleyle soyle.",
-                        open_chat=False,
-                    )
+                    self.chat_items.append(("assistant", greet))
+                    self.chat_stick = True
+                    if self.voice_handle or self.cfg.voice_auto_speak:
+                        self.is_speaking = True
+                        self.mood, self.status_text = "speaking", i18n.t(self.cfg.language, "speaking")
+                        if self.voice_handle:
+                            self.voice_handle.set_paused(True)
+                        voice_engine.speak_async(greet, "fox", self.voice_q, lang=self.cfg.language)
                 else:
                     self.pinned_target_hwnd = 0
                     self.pinned_target_title = ""
