@@ -1541,7 +1541,7 @@ class KitsuApp(QWidget):
 
         def _run():
             u32 = ctypes.windll.user32
-            skip_titles = {"kitsu", "kitsu - ayarlar", "kitsutoast", "program manager", "windows input experience"}
+            skip_titles = {"kitsu", "kitsu - ayarlar", "kitsutoast", "kitsudrop", "kitsutargetframe", "program manager", "windows input experience"}
             try:
                 while not self.macro_stop_ev.is_set() and (u32.GetAsyncKeyState(0x1B) & 0x8000) == 0:
                     # Prefer pinned drop-target window if user dropped Kitsu on an app, else topmost visible non-Kitsu window
@@ -2039,9 +2039,10 @@ class KitsuApp(QWidget):
         return None
 
     def _window_at_point(self, gx: int, gy: int):
-        skip = {"kitsu", "kitsu - ayarlar", "kitsutoast", "kitsudrop", "program manager", "windows input experience"}
+        skip = {"kitsu", "kitsu - ayarlar", "kitsutoast", "kitsudrop", "kitsutargetframe", "program manager", "windows input experience"}
         for w in win_tools.enum_windows():
-            if w.title.strip().lower() in skip:
+            tl = w.title.strip().lower()
+            if tl in skip or tl.startswith("kitsu"):
                 continue
             l, t, r, b = w.rect
             if (r - l) >= 120 and (b - t) >= 120 and l <= gx <= r and t <= gy <= b:

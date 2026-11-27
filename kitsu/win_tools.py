@@ -285,6 +285,10 @@ def vk_from_name(name: str) -> Optional[int]:
     return None
 
 
+def _send_key_vk(vk: int) -> None:
+    _send([_key_input(int(vk), 0, 0), _key_input(int(vk), 0, KEYEVENTF_KEYUP)])
+
+
 def keyboard_press(key: str) -> None:
     vk = vk_from_name(key)
     if vk is None:
@@ -1323,10 +1327,10 @@ def write_in_app(text: str, app_title: str = "", new_file: bool = False, save: b
         return "Yazilacak metin bos."
     target_win = None
     q = (app_title or "").strip().lower()
-    skip = {"kitsu", "kitsu - ayarlar", "kitsutoast", "kitsudrop", "program manager"}
+    skip = {"kitsu", "kitsu - ayarlar", "kitsutoast", "kitsudrop", "kitsutargetframe", "program manager"}
     for w in enum_windows():
         tl = w.title.strip().lower()
-        if tl in skip:
+        if tl in skip or tl.startswith("kitsu"):
             continue
         if q and q in tl:
             target_win = w
