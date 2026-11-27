@@ -12,6 +12,14 @@
 [![PySide6](https://img.shields.io/badge/UI-PySide6%20(Qt6)-1A1412?style=for-the-badge&logo=qt&logoColor=FF8838)](https://doc.qt.io/qtforpython-6/)
 [![LM Studio](https://img.shields.io/badge/LLM-LM%20Studio%20Local-E05820?style=for-the-badge)](https://lmstudio.ai/)
 [![Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0D0A09?style=for-the-badge&logo=windows&logoColor=white)](#installation)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](../LICENSE)
+
+<br />
+
+[![Download Kitsu.exe](https://img.shields.io/badge/Download-Kitsu.exe%20(Windows%2064--bit)-FF6B1A?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ertugrul37/kitsu/releases/latest/download/Kitsu.exe)
+[![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-1F1613?style=for-the-badge&logo=github&logoColor=FF8838)](https://github.com/ertugrul37/kitsu/releases)
+
+> **Quick Download:** Grab the standalone **[Kitsu.exe (Windows 64-bit)](https://github.com/ertugrul37/kitsu/releases/latest/download/Kitsu.exe)** — no Python installation required (direct fallback: [dist/Kitsu.exe](https://github.com/ertugrul37/kitsu/raw/main/dist/Kitsu.exe)).
 
 *An animated fox desktop companion living along the top edge of your Windows screen — powered by local LLMs in LM Studio, always-on multi-language voice chat, instant app/file launching, and mouse/scroll macro automation.*
 

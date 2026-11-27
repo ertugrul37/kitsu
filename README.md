@@ -14,6 +14,13 @@
 [![Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0D0A09?style=for-the-badge&logo=windows&logoColor=white)](#kurulum)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
 
+<br />
+
+[![Kitsu.exe Indir](https://img.shields.io/badge/Indir-Kitsu.exe%20(Windows%2064--bit)-FF6B1A?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ertugrul37/kitsu/releases/latest/download/Kitsu.exe)
+[![Tum Surumler](https://img.shields.io/badge/GitHub-Releases-1F1613?style=for-the-badge&logo=github&logoColor=FF8838)](https://github.com/ertugrul37/kitsu/releases)
+
+> **Hizli Indirme:** Python kurmadan dogrudan calistirmak icin **[Kitsu.exe (Windows 64-bit)](https://github.com/ertugrul37/kitsu/releases/latest/download/Kitsu.exe)** dosyasini indirip cift tiklaman yeterli (alternatif dogrudan baglanti: [dist/Kitsu.exe](https://github.com/ertugrul37/kitsu/raw/main/dist/Kitsu.exe)).
+
 *Ekranin ust kenarinda yasayan, sesini surekli dinleyen, yerel dil modelleriyle bilgisayarini kontrol eden, makrolari oynatan ve tamamen senin makinenin uzerinde calisan tilki masaustu asistani.*
 
 </div>
