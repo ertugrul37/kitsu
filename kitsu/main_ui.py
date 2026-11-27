@@ -1224,6 +1224,116 @@ class FoxDropOverlay(QWidget):
             draw_text(p, pill.center().x(), pill.center().y(), short, 10.5, TEXT_WHITE, "c")
 
 
+class TargetFrameOverlay(QWidget):
+    """Click-through fiery orange animated border drawn around the pinned target app window, with a Fox perched on top."""
+    TOP_PAD = 28
+    SIDE_PAD = 6
+
+    def __init__(self):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setWindowTitle("KitsuTargetFrame")
+        self.phase = 0.0
+        self.blink = 0.0
+        self.mood = "watching"
+        self._last_rect = None
+        self._affinity_done = False
+
+    def sync_to_hwnd(self, hwnd: int, phase: float, blink: float, mood: str) -> bool:
+        """Follow target HWND live via GetWindowRect. Returns False if window was closed."""
+        if not hwnd:
+            if self.isVisible():
+                self.hide()
+            return False
+        u32 = ctypes.windll.user32
+        h = ctypes.c_void_p(hwnd)
+        if not u32.IsWindow(h):
+            if self.isVisible():
+                self.hide()
+            return False
+        if not u32.IsWindowVisible(h) or u32.IsIconic(h):
+            if self.isVisible():
+                self.hide()
+            return True
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+        rc = RECT()
+        if not u32.GetWindowRect(h, ctypes.byref(rc)):
+            return True
+        rw, rh = rc.right - rc.left, rc.bottom - rc.top
+        if rw < 120 or rh < 120:
+            if self.isVisible():
+                self.hide()
+            return True
+
+        self.phase, self.blink, self.mood = phase, blink, mood
+        gx = rc.left - self.SIDE_PAD
+        gy = max(0, rc.top - self.TOP_PAD)
+        top_offset = rc.top - gy
+        self._frame_top = top_offset
+        gw = rw + self.SIDE_PAD * 2
+        gh = rh + top_offset + self.SIDE_PAD
+        geom = (gx, gy, gw, gh)
+        if geom != self._last_rect:
+            self._last_rect = geom
+            self.setGeometry(gx, gy, gw, gh)
+        if not self.isVisible():
+            self.show()
+        if not self._affinity_done:
+            self._affinity_done = apply_affinity(self)
+        self.update()
+        return True
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+        ft = float(getattr(self, "_frame_top", self.TOP_PAD))
+        pad = float(self.SIDE_PAD)
+        rect = QRectF(pad, ft, max(20.0, w - 2 * pad), max(20.0, h - ft - pad))
+
+        t = self.phase
+        flicker = 0.86 + 0.14 * (0.6 * math.sin(t * 7.2) + 0.4 * math.cos(t * 11.4))
+        angle1 = (t * 105.0) % 360.0
+        angle2 = (-t * 68.0) % 360.0
+
+        bpath = QPainterPath()
+        bpath.addRoundedRect(rect, 12.0, 12.0)
+
+        # Outer fiery glow
+        glow = QConicalGradient(rect.center(), angle2)
+        glow.setColorAt(0.00, C(255, 198, 86, int(135 * flicker)))
+        glow.setColorAt(0.22, C(255, 92, 24, int(85 * flicker)))
+        glow.setColorAt(0.45, C(196, 36, 12, int(45 * flicker)))
+        glow.setColorAt(0.70, C(255, 146, 46, int(130 * flicker)))
+        glow.setColorAt(1.00, C(255, 198, 86, int(135 * flicker)))
+
+        # Crisp molten flame border
+        core = QConicalGradient(rect.center(), angle1)
+        core.setColorAt(0.00, C(255, 228, 138, 255))
+        core.setColorAt(0.16, C(255, 122, 32, 250))
+        core.setColorAt(0.35, C(214, 48, 16, 190))
+        core.setColorAt(0.55, C(255, 178, 68, 250))
+        core.setColorAt(0.76, C(238, 74, 20, 230))
+        core.setColorAt(1.00, C(255, 228, 138, 255))
+
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QBrush(glow), 7.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(bpath)
+        p.setPen(QPen(QBrush(core), 2.8 + 0.55 * math.sin(t * 4.5) * flicker, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(bpath)
+
+        # Glowing mini Fox mascot perched right on top-center of the fiery frame!
+        fox_center = QPointF(rect.center().x(), max(16.0, ft - 2.0))
+        badge_r = QRectF(fox_center.x() - 26, fox_center.y() - 16, 52, 32)
+        rrect(p, badge_r, 14.0, fill=C(14, 9, 8, 238), stroke=C(255, 146, 58, 210), width=1.6)
+        paint_kitsu_character(p, QPointF(fox_center.x(), fox_center.y() + 1.0), 0.44, t, self.blink, 0.0, 0.0, self.mood, False, False)
+
+
 # ---------------------------------------------------------------- Main notch
 class KitsuApp(QWidget):
     def __init__(self):
@@ -1322,6 +1432,7 @@ class KitsuApp(QWidget):
 
         self.toast = Toast()
         self.drop_overlay = FoxDropOverlay()
+        self.target_frame = TargetFrameOverlay()
         self.hub = SettingsHub(self)
 
         self.prompt_edit = QLineEdit(self)
@@ -1844,6 +1955,15 @@ class KitsuApp(QWidget):
         if self.toast_active and now >= self.toast_until:
             self.toast_active = False
             self.toast.hide()
+
+        # Keep fiery orange frame + top Fox badge synced around the pinned target application window
+        if self.pinned_target_hwnd:
+            alive = self.target_frame.sync_to_hwnd(self.pinned_target_hwnd, self.phase, self.blink_timer, self.mood)
+            if not alive:
+                self.pinned_target_hwnd = 0
+                self.pinned_target_title = ""
+        elif self.target_frame.isVisible():
+            self.target_frame.hide()
 
         if self.hub.isVisible():
             self.hub.refresh()
@@ -2536,6 +2656,7 @@ class KitsuApp(QWidget):
                 pass
         self.toast.close()
         self.drop_overlay.close()
+        self.target_frame.close()
         self.hub.close()
         super().closeEvent(e)
 
