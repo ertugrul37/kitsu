@@ -1,0 +1,41 @@
+name: Publish Kitsu Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create GitHub Release with Kitsu.exe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME:-v1.0.0}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Kitsu.exe --clobber
+          else
+            gh release create "$TAG" dist/Kitsu.exe \
+              --title "Kitsu $TAG - Local Fox AI Companion for Windows" \
+              --notes "Windows icin yerel, sesli ve otonom Tilki AI Asistani.
+
+          ### Ozellikler
+          - Suruklenebilir alevli dinamik ust centik ve tilki maskotu
+          - 7 dil destegi (TR, EN, DE, ES, FR, RU, JA) ve Kitsu Tilki Sesi
+          - Surekli mikrofon dinleme (Yesil / Sari / Kirmizi gosterge)
+          - Tam Windows kontrolu, dosya/uygulama hizli acma ve Discord/YouTube otomasyonu
+          - Fare + scroll makro kaydedici ve evrensel Reels/TikTok kaydirici
+          - Tilki surukle-birak ile herhangi bir uygulamaya odaklanma
+
+          ### Indirme
+          Asagidaki \`Kitsu.exe\` dosyasini indirip dogrudan calistirabilirsiniz (LM Studio yerel sunucusu acik olmalidir)."
+          fi
