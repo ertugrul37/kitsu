@@ -1603,28 +1603,33 @@ class KitsuApp(QWidget):
                 return "Mikrofon kapatildi."
             return "Mikrofon zaten kapali."
 
-        # 0b. Direct Terminal fast-path when Kitsu is locked onto CMD / PowerShell / Terminal
-        if self.pinned_target_title:
-            pt_low = self.pinned_target_title.translate(tr_map).lower()
-            if any(k in pt_low for k in ("komut", "cmd", "powershell", "terminal", "bash")):
-                term_rules = [
-                    (("ip ogren", "ip adres", "ipconfig", "ip goster", "ip bul"), "ipconfig"),
-                    (("google ping", "ping at", "internet test"), "ping google.com"),
-                    (("dosyalari listele", "klasorleri listele", "dir"), "dir"),
-                    (("ekrani temizle", "temizle", "cls"), "cls"),
-                    (("sistem bilgisi", "systeminfo"), "systeminfo"),
-                    (("ag baglanti", "portlari goster", "netstat"), "netstat -ano"),
-                    (("kullanici adi", "whoami"), "whoami"),
-                    (("tarih", "saat"), "date /t && time /t"),
-                ]
-                for triggers, cmd_str in term_rules:
-                    if any(tr_k in low for tr_k in triggers):
-                        target_t = self.pinned_target_title
-                        threading.Thread(
-                            target=_safe(lambda c=cmd_str, t=target_t: win_tools.write_in_app(c, app_title=t, press_enter=True)),
-                            daemon=True,
-                        ).start()
-                        return f"Terminale '{cmd_str}' yazilip calistirildi."
+        # 0b. Direct Terminal fast-path when locked onto CMD/PowerShell OR user says "terminalden / cmd'den"
+        pt_low = (self.pinned_target_title or "").translate(tr_map).lower()
+        pinned_is_term = any(k in pt_low for k in ("komut", "cmd", "powershell", "terminal", "bash"))
+        asked_term = any(k in low for k in ("terminalden", "terminalde", "cmd den", "cmdden", "komut istemi"))
+        if pinned_is_term or asked_term:
+            term_rules = [
+                (("bilgisayarimin ad", "bilgisayar ad", "pc ad", "cihaz ad", "hostname"), "hostname"),
+                (("ip ogren", "ip adres", "ipconfig", "ip goster", "ip bul"), "ipconfig"),
+                (("mac adres", "getmac"), "getmac"),
+                (("windows surum", "isletim sistemi surum", "winver"), "ver"),
+                (("google ping", "ping at", "internet test"), "ping google.com"),
+                (("dosyalari listele", "klasorleri listele", "dir"), "dir"),
+                (("ekrani temizle", "temizle", "cls"), "cls"),
+                (("sistem bilgisi", "systeminfo"), "systeminfo"),
+                (("ag baglanti", "portlari goster", "netstat"), "netstat -ano"),
+                (("kullanici adi", "whoami"), "whoami"),
+                (("calisan program", "gorev listesi", "tasklist"), "tasklist"),
+                (("tarih", "saat"), "date /t && time /t"),
+            ]
+            for triggers, cmd_str in term_rules:
+                if any(tr_k in low for tr_k in triggers):
+                    target_t = self.pinned_target_title if pinned_is_term else "Komut"
+                    threading.Thread(
+                        target=_safe(lambda c=cmd_str, t=target_t: win_tools.write_in_app(c, app_title=t, press_enter=True)),
+                        daemon=True,
+                    ).start()
+                    return f"Terminale '{cmd_str}' yazilip calistirildi."
 
         # 1. Stop running macro
         if self.macro_running_name and any(k in low for k in ("durdur", "dur ", "bitir", "kapat", "kes")):

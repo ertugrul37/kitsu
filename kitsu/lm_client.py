@@ -24,7 +24,7 @@ KURAL: Islem istendiginde once mutlaka asagidaki formatta arac cagir, sonuc gelm
 Araclar:
 - open_app: {"target": "Discord"|"Spotify"|"Chrome"|...} (Uygulama icin ASLA URL yazma, adini yaz)
 - open_file: {"path": "Desktop/dosya_adi"|"dosya_adi"} (Masaustundeki dosya, klasor veya kisayolu dogrudan acar; bunun icin ASLA notepad acma!)
-- write_in_app: {"text": "yazilacak kod veya metin", "app_title": "Visual Studio Code"|"", "new_file": false, "save": false, "press_enter": false} (Odaklanilan uygulama/VS Code/Terminal icine kodu veya metni dogrudan yazar!)
+- write_in_app: {"text": "yazilacak kod veya terminal komutu", "app_title": "Visual Studio Code"|"Komut"|"", "new_file": false, "save": false, "press_enter": false} (Kod yazmak veya terminal/CMD komutu calistirmak icin BUNU kullan; terminal komutlari icin ASLA system_control kullanma!)
 - system_control: {"action": "volume_up"|"volume_down"|"volume_mute"|"volume_max"|"media_play_pause"|"media_next"|"media_prev"|"start_menu"|"show_desktop"|"lock_pc"|"this_pc"|"recycle_bin"|"regedit"|"task_manager"|"control_panel"|"device_manager"|"services"|"windows_update"|"windows_settings"|"sound_settings"|"display_settings"|"network_settings"|"bluetooth_settings"|"sleep_pc", "steps": 5}
 - discord_action: {"action": "join_voice"|"open_server"|"send_channel_message"|"send_dm"|"leave_voice"|"toggle_mute", "server": "", "voice_channel": "", "channel": "", "friend": "", "message": ""}
 - play_youtube: {"query": "sarki/video adi"}
