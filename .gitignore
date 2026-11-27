@@ -14,6 +14,10 @@ Kitsu.lnk
 *.db-wal
 *.db-shm
 
+# PyInstaller build intermediates
+build/
+*.spec
+
 # IDE / OS
 .vscode/
 .idea/

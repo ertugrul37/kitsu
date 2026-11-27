@@ -12,6 +12,7 @@
 [![PySide6](https://img.shields.io/badge/UI-PySide6%20(Qt6)-1A1412?style=for-the-badge&logo=qt&logoColor=FF8838)](https://doc.qt.io/qtforpython-6/)
 [![LM Studio](https://img.shields.io/badge/LLM-LM%20Studio%20Local-E05820?style=for-the-badge)](https://lmstudio.ai/)
 [![Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0D0A09?style=for-the-badge&logo=windows&logoColor=white)](#kurulum)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
 
 *Ekranin ust kenarinda yasayan, sesini surekli dinleyen, yerel dil modelleriyle bilgisayarini kontrol eden, makrolari oynatan ve tamamen senin makinenin uzerinde calisan tilki masaustu asistani.*
 
