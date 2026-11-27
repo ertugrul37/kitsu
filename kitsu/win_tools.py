@@ -1315,6 +1315,7 @@ def write_in_app(text: str, app_title: str = "", new_file: bool = False, save: b
         if not q and target_win is None and (w.rect[2] - w.rect[0]) >= 160:
             target_win = w
 
+    is_terminal = False
     if target_win is not None:
         h = _hwnd(target_win.hwnd)
         if user32.IsIconic(h):
@@ -1323,6 +1324,7 @@ def write_in_app(text: str, app_title: str = "", new_file: bool = False, save: b
         time.sleep(0.22)
         l, t, r, b = target_win.rect
         tl = target_win.title.lower()
+        is_terminal = any(k in tl for k in ("komut", "cmd", "powershell", "terminal", "bash", "conhost"))
         # Click inside the editor/content area (offset right for VS Code sidebar)
         if "visual studio code" in tl or "vscode" in tl or "cursor" in tl:
             cx = l + int((r - l) * 0.58)
@@ -1332,17 +1334,21 @@ def write_in_app(text: str, app_title: str = "", new_file: bool = False, save: b
             cy = t + int((b - t) * 0.50)
         mouse_click_px(cx, cy, "left", 1)
         time.sleep(0.10)
-        if new_file:
+        if new_file and not is_terminal:
             keyboard_hotkey(["ctrl", "n"])
             time.sleep(0.25)
 
-    try:
-        import pyperclip
-        pyperclip.copy(text)
-        time.sleep(0.06)
-        keyboard_hotkey(["ctrl", "v"])
-    except Exception:
+    # Classic Windows CMD / PowerShell handles Unicode SendInput typing much more reliably than Ctrl+V
+    if is_terminal:
         keyboard_type_unicode(text)
+    else:
+        try:
+            import pyperclip
+            pyperclip.copy(text)
+            time.sleep(0.06)
+            keyboard_hotkey(["ctrl", "v"])
+        except Exception:
+            keyboard_type_unicode(text)
 
     if press_enter:
         time.sleep(0.06)

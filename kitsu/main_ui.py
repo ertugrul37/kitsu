@@ -1492,6 +1492,29 @@ class KitsuApp(QWidget):
                 return "Mikrofon kapatildi."
             return "Mikrofon zaten kapali."
 
+        # 0b. Direct Terminal fast-path when Kitsu is locked onto CMD / PowerShell / Terminal
+        if self.pinned_target_title:
+            pt_low = self.pinned_target_title.translate(tr_map).lower()
+            if any(k in pt_low for k in ("komut", "cmd", "powershell", "terminal", "bash")):
+                term_rules = [
+                    (("ip ogren", "ip adres", "ipconfig", "ip goster", "ip bul"), "ipconfig"),
+                    (("google ping", "ping at", "internet test"), "ping google.com"),
+                    (("dosyalari listele", "klasorleri listele", "dir"), "dir"),
+                    (("ekrani temizle", "temizle", "cls"), "cls"),
+                    (("sistem bilgisi", "systeminfo"), "systeminfo"),
+                    (("ag baglanti", "portlari goster", "netstat"), "netstat -ano"),
+                    (("kullanici adi", "whoami"), "whoami"),
+                    (("tarih", "saat"), "date /t && time /t"),
+                ]
+                for triggers, cmd_str in term_rules:
+                    if any(tr_k in low for tr_k in triggers):
+                        target_t = self.pinned_target_title
+                        threading.Thread(
+                            target=_safe(lambda c=cmd_str, t=target_t: win_tools.write_in_app(c, app_title=t, press_enter=True)),
+                            daemon=True,
+                        ).start()
+                        return f"Terminale '{cmd_str}' yazilip calistirildi."
+
         # 1. Stop running macro
         if self.macro_running_name and any(k in low for k in ("durdur", "dur ", "bitir", "kapat", "kes")):
             if any(k in low for k in ("kaydir", "makro", "reels", "tiktok", "shorts", "dongu")) or low in ("dur", "durdur", "tamam dur"):
@@ -1555,9 +1578,10 @@ class KitsuApp(QWidget):
                 hint = (f"ODAKLANILAN KOD EDITORU: {self.pinned_target_title}. "
                         "Kullanici kod veya yazi istediginde ASLA sadece sohbete yazma; "
                         f"mutlaka write_in_app aracini app_title='{self.pinned_target_title}' ile cagirip kodu dogrudan editorun icine yaz!")
-            elif any(k in tl for k in ("powershell", "cmd", "terminal", "bash")):
+            elif any(k in tl for k in ("komut", "powershell", "cmd", "terminal", "bash")):
                 hint = (f"ODAKLANILAN TERMINAL: {self.pinned_target_title}. "
-                        f"Komut istediginde write_in_app (app_title='{self.pinned_target_title}', press_enter=true) ile dogrudan calistir!")
+                        f"Kullanici bir bilgi veya komut istediginde ASLA sadece sohbete yazma; "
+                        f"mutlaka write_in_app (text='<komut>', app_title='{self.pinned_target_title}', press_enter=true) ile dogrudan terminale yazip calistir!")
             else:
                 hint = (f"ODAKLANILAN UYGULAMA PENCERESI: {self.pinned_target_title}. "
                         f"Metin veya islem istediginde write_in_app (app_title='{self.pinned_target_title}') veya uygun araci kullan.")
@@ -1954,7 +1978,7 @@ class KitsuApp(QWidget):
                     elif "cursor" in tl:
                         app_short = "Cursor"
                         greet = "Cursor editoru algilandi. Hangi kodu yazayim?"
-                    elif any(k in tl for k in ("powershell", "cmd", "terminal")):
+                    elif any(k in tl for k in ("komut", "powershell", "cmd", "terminal", "bash")):
                         app_short = "Terminal"
                         greet = "Terminal algilandi. Hangi komutu calistirayim?"
                     else:
