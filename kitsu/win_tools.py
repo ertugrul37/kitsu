@@ -136,7 +136,11 @@ def capture_screen_rgb():
     old = gdi32.SelectObject(hdc_mem, hbm)
     try:
         if not gdi32.BitBlt(hdc_mem, 0, 0, w, h, hdc_screen, 0, 0, 0x00CC0020):
-            raise RuntimeError("BitBlt basarisiz")
+            try:
+                from PIL import ImageGrab
+                return ImageGrab.grab().convert("RGB")
+            except Exception:
+                raise RuntimeError("BitBlt basarisiz")
         bmi = BITMAPINFO()
         bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
         bmi.bmiHeader.biWidth = w
@@ -265,6 +269,25 @@ def mouse_click_px(x: int, y: int, button: str = "left", clicks: int = 1) -> Non
 
 def mouse_scroll(amount: int) -> None:
     _send([_mouse_input(0, 0, int(amount), MOUSEEVENTF_WHEEL)])
+
+
+def mouse_drag_px(x1: int, y1: int, x2: int, y2: int, duration: float = 0.35) -> None:
+    """Smooth left-button drag from (x1, y1) to (x2, y2) in screen pixels."""
+    ax1, ay1 = _abs_coords(x1, y1)
+    base = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE
+    _send([_mouse_input(ax1, ay1, 0, base)])
+    time.sleep(0.03)
+    _send([_mouse_input(ax1, ay1, 0, base | MOUSEEVENTF_LEFTDOWN)])
+    steps = max(8, int(duration / 0.02))
+    for i in range(1, steps + 1):
+        f = i / steps
+        cx = int(round(x1 + (x2 - x1) * f))
+        cy = int(round(y1 + (y2 - y1) * f))
+        ax, ay = _abs_coords(cx, cy)
+        _send([_mouse_input(ax, ay, 0, base)])
+        time.sleep(duration / steps)
+    ax2, ay2 = _abs_coords(x2, y2)
+    _send([_mouse_input(ax2, ay2, 0, base | MOUSEEVENTF_LEFTUP)])
 
 
 _VK_NAMES = {
@@ -882,6 +905,24 @@ def _execute_inner(name: str, args: dict) -> tuple[str, Optional[str]]:
         except Exception as e:
             return f"Ekran kaydetme hatasi: {e}", None
 
+    if name == "inspect_ui_elements":
+        from kitsu import ui_tars_operator
+        wt = _s(args, "window_title") or _s(args, "app_title")
+        lim = int(_num(args, "max_items", 50))
+        els = ui_tars_operator.inspect_ui_elements(wt, max_items=lim)
+        return _compact(els), None
+
+    if name == "read_screen_text":
+        from kitsu import ui_tars_operator
+        wt = _s(args, "window_title") or _s(args, "app_title")
+        return ui_tars_operator.read_screen_text(wt), None
+
+    if name == "mouse_drag":
+        x1, y1 = int(_num(args, "x1", 0)), int(_num(args, "y1", 0))
+        x2, y2 = int(_num(args, "x2", 0)), int(_num(args, "y2", 0))
+        mouse_drag_px(x1, y1, x2, y2)
+        return f"Fare suruklendi: ({x1},{y1}) -> ({x2},{y2}).", None
+
     if name == "write_in_app":
         txt = _s(args, "text") or _s(args, "code") or _s(args, "content")
         app_t = _s(args, "app_title") or _s(args, "window") or _s(args, "target")
@@ -1206,6 +1247,128 @@ def _execute_inner(name: str, args: dict) -> tuple[str, Optional[str]]:
         sec = min(max(_num(args, "seconds", 1.0), 0.1), 30.0)
         time.sleep(sec)
         return f"{sec:.1f} sn beklendi.", None
+
+    if name == "browser_action":
+        from kitsu import operators
+        res = operators.browser_action(
+            action=_s(args, "action", "open"),
+            url=_s(args, "url", ""),
+            text=_s(args, "text", ""),
+            value=_s(args, "value", ""),
+            port=int(_num(args, "port", 9222)),
+        )
+        return res, None
+
+    if name == "terminal_run":
+        from kitsu import operators
+        res = operators.terminal_run(
+            command=_s(args, "command", ""),
+            cwd=_s(args, "cwd", ""),
+            timeout=int(_num(args, "timeout", 45)),
+        )
+        return res, None
+
+    if name == "adb_action":
+        from kitsu import operators
+        res = operators.adb_action(
+            action=_s(args, "action", "devices"),
+            target=_s(args, "target", ""),
+            x=int(_num(args, "x", 0)),
+            y=int(_num(args, "y", 0)),
+            x2=int(_num(args, "x2", 0)),
+            y2=int(_num(args, "y2", 0)),
+            text=_s(args, "text", ""),
+            device=_s(args, "device", ""),
+        )
+        return res, None
+
+    if name == "mcp_list_tools":
+        from kitsu import mcp_client
+        return mcp_client.list_mcp_tools(_s(args, "server", "")), None
+
+    if name == "mcp_call_tool":
+        from kitsu import mcp_client
+        return mcp_client.call_mcp_tool(
+            _s(args, "server", ""),
+            _s(args, "tool", ""),
+            args.get("arguments") if isinstance(args.get("arguments"), dict) else {},
+        ), None
+
+    if name == "list_sessions":
+        lim = int(_num(args, "limit", 12))
+        return _compact(memory_db.list_agent_sessions(lim)), None
+
+    if name == "replay_session":
+        from kitsu import gui_agent
+        q = _s(args, "query", "") or _s(args, "id", "")
+        return gui_agent.replay_agent_session(q), None
+
+    if name == "observe_ui":
+        from kitsu import som_engine
+        return som_engine.observe_ui(_s(args, "query", ""), _s(args, "window_title", "")), None
+
+    if name == "act_ui":
+        from kitsu import som_engine
+        return som_engine.act_ui(
+            _s(args, "instruction", ""),
+            _s(args, "window_title", ""),
+            bool(args.get("background", False)),
+        ), None
+
+    if name == "extract_structured":
+        from kitsu import som_engine
+        flds = args.get("fields") if isinstance(args.get("fields"), list) else None
+        return som_engine.extract_structured(_s(args, "window_title", ""), flds), None
+
+    if name == "background_uia_action":
+        from kitsu import som_engine
+        return som_engine.background_uia_action(
+            _s(args, "window_title", ""),
+            _s(args, "element_name", ""),
+            _s(args, "action", "invoke"),
+            _s(args, "value", ""),
+        ), None
+
+    if name == "str_replace_editor":
+        from kitsu import workspace_tools
+        return workspace_tools.str_replace_editor(
+            command=_s(args, "command", "view"),
+            path=_s(args, "path", ""),
+            old_str=_s(args, "old_str", ""),
+            new_str=_s(args, "new_str", ""),
+            start_line=int(_num(args, "start_line", 1)),
+            end_line=int(_num(args, "end_line", 120)),
+            insert_line=int(_num(args, "insert_line", 1)),
+        ), None
+
+    if name == "document_read":
+        from kitsu import workspace_tools
+        return workspace_tools.document_read(_s(args, "path", "")), None
+
+    if name == "document_create":
+        from kitsu import workspace_tools
+        return workspace_tools.document_create(
+            _s(args, "path", ""),
+            _s(args, "content", ""),
+            _s(args, "title", ""),
+        ), None
+
+    if name == "schedule_task":
+        from kitsu import workspace_tools
+        return workspace_tools.schedule_task(
+            label=_s(args, "label", ""),
+            prompt=_s(args, "prompt", ""),
+            delay_minutes=_num(args, "delay_minutes", 0.0),
+            at_hhmm=_s(args, "at_hhmm", ""),
+            interval_minutes=_num(args, "interval_minutes", 0.0),
+        ), None
+
+    if name == "list_scheduled_tasks":
+        return _compact(memory_db.list_scheduled_tasks()), None
+
+    if name == "cancel_scheduled_task":
+        ok = memory_db.cancel_scheduled_task(int(_num(args, "id", 0)))
+        return ("Zamanlanmis gorev iptal edildi." if ok else "Gorev bulunamadi."), None
 
     return f"Bilinmeyen arac: {name}", None
 

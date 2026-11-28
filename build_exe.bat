@@ -11,6 +11,17 @@ if not exist ".venv\Scripts\python.exe" (
     --icon "kitsu\assets\kitsu.ico" ^
     --add-data "kitsu\assets;kitsu\assets" ^
     --hidden-import "PIL.Image" ^
+    --hidden-import "PIL.ImageDraw" ^
+    --hidden-import "PIL.ImageFont" ^
+    --hidden-import "PIL.ImageGrab" ^
+    --hidden-import "kitsu.ui_tars_operator" ^
+    --hidden-import "kitsu.gui_agent" ^
+    --hidden-import "kitsu.som_engine" ^
+    --hidden-import "kitsu.operators" ^
+    --hidden-import "kitsu.mcp_client" ^
+    --hidden-import "kitsu.mcp_server" ^
+    --hidden-import "kitsu.workforce" ^
+    --hidden-import "kitsu.workspace_tools" ^
     --hidden-import "sounddevice" ^
     --hidden-import "speech_recognition" ^
     --hidden-import "edge_tts" ^
@@ -37,6 +48,12 @@ if not exist ".venv\Scripts\python.exe" (
     --exclude-module "PySide6.QtSensors" ^
     --exclude-module "PySide6.QtSerialPort" ^
     --exclude-module "PySide6.QtWebSockets" ^
+    --exclude-module "PySide6.QtPrintSupport" ^
+    --exclude-module "PySide6.QtHelp" ^
+    --exclude-module "PySide6.QtStateMachine" ^
+    --exclude-module "setuptools" ^
+    --exclude-module "pkg_resources" ^
+    --exclude-module "distutils" ^
     --exclude-module "tkinter" ^
     --exclude-module "unittest" ^
     --exclude-module "pydoc" ^

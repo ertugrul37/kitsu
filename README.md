@@ -70,6 +70,9 @@ LM Studio baglantisi, model secimi, ses profili (`Tilki` / `Kadin` / `Erkek`), m
 | **Anlik Uygulama & Dosya Acma** | Tum disklerdeki kurulu uygulama ve `.exe` dosyalarini SQLite'a indeksler. `"Discord ac"` veya `"rapor ac"` dediginde yapay zekayi beklemeden Masaustu / Indirilenler / Belgeler icinden aninda acar. |
 | **Mini Makro & Otomatik Kaydirma** | `+ -> Makro` sekmesinde fare tiklama ve scroll tekerlegi kaydi; herhangi bir uygulama uzerinde sesle `"reels kaydir yap"`, `"her 3 saniyede reels kaydir"` ve `"durdur"` (veya `ESC`) ile aninda kontrol. |
 | **Canli Izleme & Gizlilik** | `WDA_EXCLUDEFROMCAPTURE` ile kendi ekran goruntulerinde gorunmez; canli izleme notlarini ekrana popup cikarmadan dogrudan Sohbet sekmesine `[Canli]` etiketiyle yazar. Klavye dinleyici (keylogger) icermez. |
+| **Gorsel Ajan (UI-TARS & SoM)** | Cok adimli gorsel `GUIAgent` dongusu, Set-of-Mark (`[1],[2],[3]`) numarali ekran etiketleme, yerel Windows OCR + UIA tarama, canli tiklama halkasi, Duraklat/Durdur (`ESC`) cubugu ve kritik islemlerde **Onayla / Reddet** guvenlik kapisi. |
+| **Zero-LLM Onbellek & Arka Plan UIA** | Tekrarlanan uygulama aksiyonlarini SQLite'ta onbellege alip LLM beklemeden uygular; Windows UIA `InvokePattern`/`ValuePattern` ile fare imlecini calismadan arka planda tiklama ve yazma yapar. |
+| **Belge, Kod, Tarayici, ADB & MCP** | Office acmadan `.docx`/`.xlsx`/`.csv`/`.pdf` okuma & olusturma, geri alinabilir `str_replace_editor`, tarayici DOM/UIA kontrolu, arka plan terminal ajan modu, Android ADB telefon kontrolu, yerel zamanlayici, `~/.kitsu/skills/` `SKILL.md` yukleyici ve cift yonlu **MCP Istemci + MCP Sunucu** (`python -m kitsu.mcp_server`). |
 | **Hafif & Hizli** | ~62 ms acilis suresi, tepsideyken neredeyse %0 CPU kullanan uyarlanabilir zamanlayici ve kod degisikliklerinde otomatik yeniden baslatma. |
 
 ---

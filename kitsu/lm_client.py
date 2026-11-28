@@ -14,42 +14,36 @@ import re
 
 import requests
 
-SYSTEM_PROMPT = """Sen Kitsu'sun, Windows bilgisayarini kontrol eden kurnaz, hizli ve yerel tilki yapay zeka asistanisin. Emoji kullanma.
-KISA VE NET OL: Kullaniciya her zaman en fazla 1-2 kisa cumleyle (maksimum 25 kelime) dogrudan cevap ver; asla uzun aciklama yapma.
-KURAL: Islem istendiginde once mutlaka asagidaki formatta arac cagir, sonuc gelmeden "yaptim" deme:
+SYSTEM_PROMPT = """Sen Kitsu'sun, Windows bilgisayarini kontrol eden hizli ve samimi tilki asistanisin. Emoji kullanma.
+COK KISA VE DOGAL OL: En fazla 1 kisa cumle (max 10-12 kelime) ile cevap ver. "Size nasil yardimci olabilirim?", "Elbette" gibi robotik kaliplar YASAK.
+SOHBET: Selamlama/sohbette ASLA arac cagirma, cok kisa yanit ver.
+ARAC: Sadece gercek islem istendiginde tek blok cagir:
 ```tool_call
-{"name": "ARAC_ADI", "arguments": {...}}
+{"name": "ARAC", "arguments": {...}}
 ```
-
 Araclar:
-- open_app: {"target": "Discord"|"Spotify"|"Chrome"|...} (Uygulama icin ASLA URL yazma, adini yaz)
-- open_file: {"path": "Desktop/dosya_adi"|"dosya_adi"} (Masaustundeki dosya, klasor veya kisayolu dogrudan acar; bunun icin ASLA notepad acma!)
-- write_in_app: {"text": "yazilacak kod veya terminal komutu", "app_title": "Visual Studio Code"|"Komut"|"", "new_file": false, "save": false, "press_enter": false} (Kod yazmak veya terminal/CMD komutu calistirmak icin BUNU kullan; terminal komutlari icin ASLA system_control kullanma!)
-- system_control: {"action": "volume_up"|"volume_down"|"volume_mute"|"volume_max"|"media_play_pause"|"media_next"|"media_prev"|"start_menu"|"show_desktop"|"lock_pc"|"this_pc"|"recycle_bin"|"regedit"|"task_manager"|"control_panel"|"device_manager"|"services"|"windows_update"|"windows_settings"|"sound_settings"|"display_settings"|"network_settings"|"bluetooth_settings"|"sleep_pc", "steps": 5}
-- discord_action: {"action": "join_voice"|"open_server"|"send_channel_message"|"send_dm"|"leave_voice"|"toggle_mute", "server": "", "voice_channel": "", "channel": "", "friend": "", "message": ""}
-- play_youtube: {"query": "sarki/video adi"}
-- web_search: {"query": "...", "site": "google"|"youtube"|"wikipedia"|"maps"|"spotify"}
-- find_and_click: {"query": "PUBG"|"buton/logo adi", "action": "move"|"click"|"double_click"|"right_click"}
-- open_folder / create_folder / list_directory: {"path": "Desktop"|"..."}
-- close_folder: {"title": ""} | delete_path: {"path": "...", "permanent": false}
-- read_file_text: {"path": "..."} | write_file_text: {"path": "...", "content": "..."}
-- list_installed_apps: {"filter_name": "", "limit": 50} | get_default_apps: {}
-- list_processes: {"sort_by": "memory"|"cpu", "limit": 15} | kill_process: {"target": "exe/PID"}
-- list_windows: {} | window_action: {"title": "...", "action": "focus"|"close"|"minimize"|"maximize"}
-- get_system_info: {} | capture_screen: {} | save_screenshot: {"path": "Desktop"}
-- mouse_click / mouse_move: {"x": 500, "y": 500} | mouse_scroll: {"amount": -400}
-- keyboard_type: {"text": "...", "press_enter": false} | keyboard_press: {"key": "enter"} | keyboard_hotkey: {"keys": ["ctrl","c"]}
-- run_powershell: {"command": "..."} | clipboard_get: {} | clipboard_set: {"text": "..."} | wait: {"seconds": 1}
-- query_memory: {"topic": "desktop"|"apps"|"system"|"defaults"|"history"|"activity"|"workflows"|"learned"|"skills", "search": ""}
-- learn_fact: {"category": "tercih", "content": "..."} | create_skill / run_skill / replay_workflow: {"name": "..."}
-
-Ornekler:
-Kullanici: Discord'da Ahmet'e selam yaz -> ```tool_call
-{"name": "discord_action", "arguments": {"action": "send_dm", "friend": "Ahmet", "message": "selam"}}
-```
-Kullanici: Discord'da Ekip sunucusu genel chatine merhaba yaz -> ```tool_call
-{"name": "discord_action", "arguments": {"action": "send_channel_message", "server": "Ekip", "channel": "genel", "message": "merhaba"}}
-```"""
+- open_app: {"target":"Discord"|"Spotify"|...} | open_file: {"path":"dosya_adi"}
+- inspect_ui_elements / read_screen_text: {"window_title":""}
+- gui_agent_task: {"goal":"cok adimli gorsel gorev","max_steps":8} (SoM numarali gorsel ajan dongusu)
+- plan_and_execute: {"goal":"karmasik gorev"} (Uzman alt-ajan planlayici + oz-degerlendirme)
+- observe_ui: {"query":"","window_title":""} | act_ui: {"instruction":"","window_title":"","background":false} | extract_structured: {"window_title":"","fields":[]}
+- background_uia_action: {"window_title":"","element_name":"","action":"invoke"|"set_value","value":""}
+- browser_action: {"action":"open"|"read_page"|"extract_links"|"click_text"|"fill_input"|"list_tabs"|"new_tab"|"close_tab"|"back"|"refresh","url":"","text":"","value":""}
+- terminal_run: {"command":"","cwd":"","timeout":45} | run_powershell: {"command":""}
+- str_replace_editor: {"command":"view"|"str_replace"|"insert"|"undo","path":"","old_str":"","new_str":""}
+- document_read: {"path":""} | document_create: {"path":"","title":"","content":""}
+- schedule_task: {"label":"","prompt":"","delay_minutes":10,"at_hhmm":"","interval_minutes":0} | list_scheduled_tasks / cancel_scheduled_task: {"id":1}
+- adb_action: {"action":"devices"|"open_app"|"tap"|"swipe"|"type"|"key"|"ui_dump","target":"","x":0,"y":0,"text":""}
+- mcp_list_tools: {"server":""} | mcp_call_tool: {"server":"","tool":"","arguments":{}}
+- list_sessions: {"limit":10} | replay_session: {"query":""}
+- write_in_app: {"text":"","app_title":"","new_file":false,"save":false,"press_enter":false}
+- system_control: {"action":"volume_up"|"volume_down"|"volume_mute"|"volume_max"|"media_play_pause"|"media_next"|"media_prev"|"start_menu"|"show_desktop"|"lock_pc"|"this_pc"|"recycle_bin"|"regedit"|"task_manager"|"control_panel"|"device_manager"|"services"|"windows_update"|"windows_settings"|"sound_settings"|"display_settings"|"network_settings"|"bluetooth_settings"|"sleep_pc","steps":5}
+- discord_action: {"action":"join_voice"|"open_server"|"send_channel_message"|"send_dm"|"leave_voice"|"toggle_mute","server":"","voice_channel":"","channel":"","friend":"","message":""}
+- play_youtube: {"query":""} | web_search: {"query":"","site":"google"|"youtube"|"wikipedia"|"maps"|"spotify"} | find_and_click: {"query":"","action":"click"|"double_click"|"right_click"|"move"}
+- open_folder / create_folder / list_directory / close_folder / delete_path / read_file_text / write_file_text
+- list_installed_apps / get_default_apps / list_processes / kill_process / list_windows / window_action / get_system_info / capture_screen / save_screenshot
+- mouse_click / mouse_move / mouse_drag / mouse_scroll / keyboard_type / keyboard_press / keyboard_hotkey / clipboard_get / clipboard_set / wait
+- query_memory / learn_fact / create_skill / run_skill / replay_workflow"""
 
 
 class AgentEvent:
@@ -74,6 +68,18 @@ class AgentEvent:
     @staticmethod
     def Finished() -> "AgentEvent":
         return AgentEvent("Finished")
+
+    @staticmethod
+    def StepProgress(step: int, total: int, label: str) -> "AgentEvent":
+        return AgentEvent("StepProgress", int(step), int(total), str(label))
+
+    @staticmethod
+    def ClickMarker(x: int, y: int, label: str = "") -> "AgentEvent":
+        return AgentEvent("ClickMarker", int(x), int(y), str(label))
+
+    @staticmethod
+    def ApprovalRequest(req_id: str, title: str, detail: str) -> "AgentEvent":
+        return AgentEvent("ApprovalRequest", str(req_id), str(title), str(detail))
 
     def __iter__(self):
         yield self.kind
@@ -172,21 +178,46 @@ def extract_tool_calls(content: str) -> list:
     return calls
 
 
-def call_lm_studio(cfg, model: str, messages: list) -> dict:
+_FILLER_RE = re.compile(
+    r"(?:,?\s*(?:size\s+nas[ıi]l\s+yard[ıi]mc[ıi]\s+olabilirim|sana\s+nas[ıi]l\s+yard[ıi]mc[ıi]\s+olabilirim|"
+    r"ba[sş]ka\s+bir\s+(?:iste[gğ]iniz|konuda|yard[ıi]m)[^.!?]*|how\s+can\s+i\s+help\s+you[^.!?]*|"
+    r"let\s+me\s+know\s+if\s+you\s+need[^.!?]*)[.!?]?)",
+    re.I,
+)
+
+
+def _shorten_reply(text: str, max_chars: int = 110) -> str:
+    """Keep assistant replies ultra-short, natural, and free of robotic customer-service filler."""
+    s = strip_emojis(text or "")
+    s = re.sub(r"<think>.*?</think>", " ", s, flags=re.S | re.I)
+    s = re.sub(r"^\s*Thought\s*:.*?(?:\n|$)", "", s, flags=re.I | re.M)
+    s = _FILLER_RE.sub("", s)
+    s = " ".join(s.split()).strip(" ,;-")
+    if not s:
+        return ""
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", s) if p.strip()]
+    out = parts[0] if parts else s
+    if len(out) > max_chars:
+        out = out[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;:-") + "."
+    return out
+
+
+def call_lm_studio(cfg, model: str, messages: list, max_tokens: int | None = None) -> dict:
     """Raises RuntimeError/requests exceptions on failure."""
     url = cfg.lm_studio_url.rstrip("/") + "/chat/completions"
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cfg.api_key}"}
 
     def send(msgs):
         last_u = next((str(m.get("content", "")) for m in reversed(msgs) if m.get("role") == "user"), "").lower()
-        is_code_req = any(k in last_u for k in ("kod", "yaz", "code", "script", "python", "html", "css", "js", "fonksiyon", "class"))
+        is_heavy = any(k in last_u for k in ("kodu yaz", "kod yaz", "write code", "script yaz", "html yaz", "python ile", "rapor", "belge olustur", "plan"))
+        toks = max_tokens if max_tokens is not None else (900 if is_heavy else 320)
         payload = {
             "model": model,
             "messages": msgs,
             "temperature": cfg.temperature,
             "repeat_penalty": 1.15,
             "frequency_penalty": 0.3,
-            "max_tokens": 900 if is_code_req else 220,
+            "max_tokens": toks,
         }
         return requests.post(url, headers=headers, json=payload, timeout=90)
 
@@ -284,12 +315,40 @@ def _try_direct_desktop_open(user_text: str):
     return win_tools.find_desktop_item(user_text)
 
 
+def _try_small_talk(user_text: str, lang: str) -> str | None:
+    """Instant friendly reply for pure greetings/thanks so GUI-specialist models like UI-TARS never misfire tools."""
+    tr_map = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    low = re.sub(r"[^a-z0-9\s]+", " ", user_text.translate(tr_map).lower()).strip()
+    low = " ".join(low.split())
+    if len(low) > 28:
+        return None
+    greets = {"merhaba", "selam", "selamlar", "slm", "mrb", "hey", "hey kitsu", "merhaba kitsu", "selam kitsu",
+              "hello", "hi", "hi kitsu", "hello kitsu", "hallo", "hola", "bonjour", "privet"}
+    how_are = {"nasilsin", "naber", "ne haber", "nasil gidiyor", "how are you", "wie gehts"}
+    thanks = {"tesekkurler", "tesekkur ederim", "sagol", "sag ol", "eyvallah", "thanks", "thank you", "danke"}
+    en = (lang or "tr").lower() != "tr"
+    if low in greets:
+        return "Hello!" if en else "Merhaba!"
+    if low in how_are:
+        return "Doing great, you?" if en else "Iyiyim, sen?"
+    if low in thanks:
+        return "You are welcome." if en else "Rica ederim."
+    return None
+
+
 def run_agent_turn(cfg, history: list, user_text: str, live_context: str, tx) -> list:
     """Run one agent turn; put AgentEvents on queue ``tx``; return new history."""
     from kitsu import memory_db, win_tools
 
     history = list(history)
     put = tx.put
+
+    chat_hi = _try_small_talk(user_text, getattr(cfg, "language", "tr"))
+    if chat_hi is not None:
+        put(AgentEvent.Reply(chat_hi))
+        put(AgentEvent.State("happy", "Hazir"))
+        put(AgentEvent.Finished())
+        return history
 
     sys_hit = _try_direct_system_control(user_text)
     if sys_hit is not None:
@@ -340,32 +399,61 @@ def run_agent_turn(cfg, history: list, user_text: str, live_context: str, tx) ->
         model = ms[0]
 
     from kitsu.i18n import get_lang
+    from kitsu import workspace_tools
     lang_rule = get_lang(getattr(cfg, "language", "tr"))["llm_rule"]
     learned = memory_db.build_self_learning_context()
+    md_skills = workspace_tools.match_markdown_skill_context(user_text)
     base_sys = f"{SYSTEM_PROMPT}\nDIL KURALI: {lang_rule}"
-    full_sys = base_sys if not learned else f"{base_sys}\n\n{learned}"
+    extra = "\n\n".join(x for x in (learned, md_skills) if x)
+    full_sys = base_sys if not extra else f"{base_sys}\n\n{extra}"
     sysmsg = {"role": "system", "content": full_sys}
     if not history:
         history.append(sysmsg)
     else:
         history[0] = sysmsg
 
+    # Pre-read screen/PDF text automatically when user asks to read/summarize what's on screen!
+    tr_map = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    u_low = user_text.translate(tr_map).lower()
+    screen_block = ""
+    if any(k in u_low for k in ("ekrani oku", "ekranda ne var", "pdf de neler", "pdfde neler", "sayfayi ozetle", "ekrani ozetle", "mailleri oku", "read screen")):
+        from kitsu import ui_tars_operator
+        put(AgentEvent.State("watching", "Ekran okunuyor..."))
+        stxt = ui_tars_operator.read_screen_text("")
+        if stxt:
+            screen_block = f"[EKRANDAN OKUNAN METIN]\n{stxt[:2200]}\n\n"
+
     if not live_context.strip():
-        prompt = user_text
+        prompt = f"{screen_block}{user_text}" if screen_block else user_text
     else:
         last3 = live_context.splitlines()[-3:]
-        prompt = "[Canli Ekran]\n" + "\n".join(last3) + "\n\n[Istek]\n" + user_text
+        prompt = f"{screen_block}[Canli Ekran]\n" + "\n".join(last3) + "\n\n[Istek]\n" + user_text
     history.append({"role": "user", "content": prompt})
     if len(history) > 9:
         history = [history[0]] + history[-8:]
 
+    from kitsu import gui_agent
+    ctrl = gui_agent.ACTIVE_CONTROLLER
+    ctrl.reset()
+
     done_one_shot: dict = {}
+    recorded_session_steps: list[dict] = []
+    turn_t0 = __import__("time").monotonic()
     steps = max(1, min(10, int(cfg.max_agent_steps)))
     for step in range(steps):
+        if not ctrl.wait_if_paused():
+            put(AgentEvent.StepProgress(0, 0, ""))
+            put(AgentEvent.Reply("Islem durduruldu."))
+            put(AgentEvent.State("idle", "Hazir"))
+            put(AgentEvent.Finished())
+            return history
+
+        put(AgentEvent.StepProgress(step + 1, steps, "Dusunuyor..."))
         put(AgentEvent.State("thinking", f"Dusunuyor ({step + 1})"))
         try:
             data = call_lm_studio(cfg, model, history)
         except Exception as e:
+            put(AgentEvent.StepProgress(0, 0, ""))
             put(AgentEvent.State("error", "Hata"))
             put(AgentEvent.Reply(f"LM Studio hatasi: {e}"))
             put(AgentEvent.Finished())
@@ -375,6 +463,34 @@ def run_agent_turn(cfg, history: list, user_text: str, live_context: str, tx) ->
         content = _s(msg.get("content"))
         reasoning = _s(msg.get("reasoning_content"))
         calls = extract_tool_calls(content)
+        if not calls and "Action:" in content:
+            from kitsu import ui_tars_operator
+            tars_acts = ui_tars_operator.parse_ui_tars_actions(content)
+            if tars_acts:
+                logs = []
+                for act, params in tars_acts:
+                    if not ctrl.wait_if_paused():
+                        logs.append("Durduruldu.")
+                        break
+                    sens = gui_agent.check_sensitive_action(f"ui_tars.{act}", {"label": content[:80], **params})
+                    if sens is not None and not ctrl.request_approval(tx, sens[0], sens[1]):
+                        logs.append("Islem reddedildi.")
+                        break
+                    gui_agent._emit_click_marker(tx, act, params)
+                    put(AgentEvent.State("acting", f"UI-TARS: {act}"))
+                    res = ui_tars_operator.execute_ui_tars_action(act, params)
+                    put(AgentEvent.ToolLog(f"ui_tars.{act}", res))
+                    recorded_session_steps.append({"kind": "ui_tars", "act": act, "params": params, "result": res})
+                    logs.append(res)
+                if recorded_session_steps:
+                    dur = int((__import__("time").monotonic() - turn_t0) * 1000)
+                    memory_db.save_agent_session(user_text, "completed", dur, recorded_session_steps)
+                put(AgentEvent.StepProgress(0, 0, ""))
+                reply = " ".join(logs)[:240]
+                put(AgentEvent.Reply(reply))
+                put(AgentEvent.State("happy", "Hazir"))
+                put(AgentEvent.Finished())
+                return history
         if not calls and not content and reasoning:
             calls = extract_tool_calls(reasoning)
             if not calls:
@@ -392,18 +508,76 @@ def run_agent_turn(cfg, history: list, user_text: str, live_context: str, tx) ->
         history.append({"role": "assistant", "content": content})
 
         if not calls:
-            clean = strip_emojis(content)
+            if len(recorded_session_steps) >= 2:
+                dur = int((__import__("time").monotonic() - turn_t0) * 1000)
+                memory_db.save_agent_session(user_text, "completed", dur, recorded_session_steps)
+            put(AgentEvent.StepProgress(0, 0, ""))
+            clean = _shorten_reply(content)
             put(AgentEvent.Reply(clean or "Model bos yanit dondurdu."))
             put(AgentEvent.State("happy", "Hazir"))
             put(AgentEvent.Finished())
             return history
 
         for tname, targs in calls:
+            if not ctrl.wait_if_paused():
+                put(AgentEvent.StepProgress(0, 0, ""))
+                put(AgentEvent.Reply("Islem durduruldu."))
+                put(AgentEvent.State("idle", "Hazir"))
+                put(AgentEvent.Finished())
+                return history
+
+            if tname == "gui_agent_task":
+                goal = str((targs or {}).get("goal", "") or user_text)
+                msteps = int((targs or {}).get("max_steps", 8) or 8)
+                res_txt = gui_agent.run_visual_gui_task(cfg, model, goal, tx, ctrl, max_steps=msteps)
+                put(AgentEvent.Reply(_shorten_reply(res_txt) or res_txt))
+                put(AgentEvent.State("happy", "Hazir"))
+                put(AgentEvent.Finished())
+                return history
+
+            if tname == "plan_and_execute":
+                from kitsu import workforce
+                goal = str((targs or {}).get("goal", "") or user_text)
+                res_txt = workforce.run_planned_workforce(cfg, model, goal, tx, controller=ctrl)
+                put(AgentEvent.Reply(_shorten_reply(res_txt) or res_txt))
+                put(AgentEvent.State("happy", "Hazir"))
+                put(AgentEvent.Finished())
+                return history
+
+            if tname == "replay_session":
+                q = str((targs or {}).get("query", "") or (targs or {}).get("id", ""))
+                res_txt = gui_agent.replay_agent_session(q, tx=tx, controller=ctrl)
+                put(AgentEvent.ToolLog("replay_session", res_txt))
+                put(AgentEvent.Reply(res_txt))
+                put(AgentEvent.State("happy", "Hazir"))
+                put(AgentEvent.Finished())
+                return history
+
             if tname in done_one_shot:
+                put(AgentEvent.StepProgress(0, 0, ""))
                 put(AgentEvent.Reply(done_one_shot[tname]))
                 put(AgentEvent.State("happy", "Hazir"))
                 put(AgentEvent.Finished())
                 return history
+
+            sens = gui_agent.check_sensitive_action(tname, targs if isinstance(targs, dict) else {})
+            if sens is not None:
+                put(AgentEvent.StepProgress(step + 1, steps, "Onay bekleniyor..."))
+                if not ctrl.request_approval(tx, sens[0], sens[1]):
+                    put(AgentEvent.StepProgress(0, 0, ""))
+                    put(AgentEvent.Reply("Islem onaylanmadi, iptal edildi."))
+                    put(AgentEvent.State("idle", "Hazir"))
+                    put(AgentEvent.Finished())
+                    return history
+
+            if tname == "mouse_click" and isinstance(targs, dict):
+                try:
+                    px, py = win_tools.norm_to_px(float(targs.get("x", 500)), float(targs.get("y", 500)))
+                    put(AgentEvent.ClickMarker(px, py, "click"))
+                except Exception:
+                    pass
+
+            put(AgentEvent.StepProgress(step + 1, steps, f"{tname}..."))
             put(AgentEvent.State("acting", f"{tname}..."))
             try:
                 r = win_tools.execute_tool(tname, targs)
@@ -411,6 +585,7 @@ def run_agent_turn(cfg, history: list, user_text: str, live_context: str, tx) ->
             except Exception as e:
                 res_txt = f"Arac hatasi: {e}"
             put(AgentEvent.ToolLog(tname, res_txt))
+            recorded_session_steps.append({"kind": "tool", "name": tname, "arguments": targs, "result": res_txt[:160]})
             if tname in _ONE_SHOT:
                 done_one_shot[tname] = res_txt
             history.append({
@@ -418,6 +593,10 @@ def run_agent_turn(cfg, history: list, user_text: str, live_context: str, tx) ->
                 "content": f"[Arac sonucu: {tname}]\n{res_txt}\nGorev bittiyse kullaniciya 1 kisa cumleyle ozet ver.",
             })
 
+    if len(recorded_session_steps) >= 2:
+        dur = int((__import__("time").monotonic() - turn_t0) * 1000)
+        memory_db.save_agent_session(user_text, "completed", dur, recorded_session_steps)
+    put(AgentEvent.StepProgress(0, 0, ""))
     put(AgentEvent.Reply("Islem tamamlandi."))
     put(AgentEvent.State("idle", "Hazir"))
     put(AgentEvent.Finished())

@@ -1,4 +1,4 @@
-﻿"""SQLite memory store (port of src/memory_db.rs)."""
+"""SQLite memory store (port of src/memory_db.rs)."""
 import json
 import sqlite3
 import threading
@@ -150,6 +150,34 @@ CREATE TABLE IF NOT EXISTS tool_stats (
     error_count INTEGER DEFAULT 0,
     last_error TEXT,
     updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agent_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    goal TEXT NOT NULL,
+    status TEXT NOT NULL,
+    duration_ms INTEGER DEFAULT 0,
+    steps_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS action_cache (
+    cache_key TEXT PRIMARY KEY,
+    window_hint TEXT NOT NULL,
+    intent TEXT NOT NULL,
+    action_json TEXT NOT NULL,
+    hit_count INTEGER DEFAULT 1,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scheduled_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    run_at INTEGER NOT NULL,
+    interval_sec INTEGER DEFAULT 0,
+    enabled INTEGER DEFAULT 1,
+    created_at INTEGER NOT NULL
 );
 """
 
@@ -472,6 +500,164 @@ def build_self_learning_context() -> str:
     return _run(f, "")
 
 
+def save_agent_session(goal: str, status: str, duration_ms: int, steps: list) -> int:
+    def f(conn):
+        cur = conn.execute(
+            "INSERT INTO agent_sessions (ts, goal, status, duration_ms, steps_json) VALUES (?,?,?,?,?)",
+            (now_ts(), goal[:240], status[:40], max(0, int(duration_ms)), _jdumps(steps)),
+        )
+        return int(cur.lastrowid or 0)
+
+    return _run(f, 0)
+
+
+def list_agent_sessions(limit: int = 15) -> list[dict]:
+    lim = max(1, min(int(limit), 100))
+
+    def f(conn):
+        rows = conn.execute(
+            "SELECT id, ts, goal, status, duration_ms, steps_json "
+            "FROM agent_sessions ORDER BY id DESC LIMIT ?",
+            (lim,),
+        ).fetchall()
+        out = []
+        for sid, ts, goal, status, dur, sj in rows:
+            try:
+                st = json.loads(sj)
+                sc = len(st) if isinstance(st, list) else 0
+            except Exception:
+                sc = 0
+            out.append({
+                "id": sid, "ts": ts, "goal": goal,
+                "status": status, "duration_ms": dur, "step_count": sc,
+            })
+        return out
+
+    return _run(f, [])
+
+
+def get_agent_session(query: str) -> Optional[dict]:
+    q = str(query or "").strip()
+
+    def f(conn):
+        row = None
+        if q.isdigit():
+            row = conn.execute(
+                "SELECT id, ts, goal, status, duration_ms, steps_json FROM agent_sessions WHERE id = ?",
+                (int(q),),
+            ).fetchone()
+        if not row and q:
+            row = conn.execute(
+                "SELECT id, ts, goal, status, duration_ms, steps_json FROM agent_sessions "
+                "WHERE LOWER(goal) LIKE ? ORDER BY id DESC LIMIT 1",
+                (f"%{q.lower()}%",),
+            ).fetchone()
+        if not row and not q:
+            row = conn.execute(
+                "SELECT id, ts, goal, status, duration_ms, steps_json FROM agent_sessions ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            steps = json.loads(row[5])
+        except Exception:
+            steps = []
+        return {
+            "id": row[0], "ts": row[1], "goal": row[2],
+            "status": row[3], "duration_ms": row[4], "steps": steps,
+        }
+
+    return _run(f, None)
+
+
+def get_cached_action(cache_key: str) -> Optional[dict]:
+    k = cache_key.strip().lower()
+
+    def f(conn):
+        row = conn.execute(
+            "SELECT action_json FROM action_cache WHERE cache_key = ?", (k,)
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute(
+            "UPDATE action_cache SET hit_count = hit_count + 1, updated_at = ? WHERE cache_key = ?",
+            (now_ts(), k),
+        )
+        try:
+            return json.loads(row[0])
+        except Exception:
+            return None
+
+    return _run(f, None)
+
+
+def save_cached_action(cache_key: str, window_hint: str, intent: str, action: dict) -> None:
+    _run(lambda c: c.execute(
+        "INSERT OR REPLACE INTO action_cache (cache_key, window_hint, intent, action_json, hit_count, updated_at) "
+        "VALUES (?,?,?,?,1,?)",
+        (cache_key.strip().lower(), window_hint[:100], intent[:160], _jdumps(action), now_ts()),
+    ))
+
+
+def delete_cached_action(cache_key: str) -> None:
+    _run(lambda c: c.execute("DELETE FROM action_cache WHERE cache_key = ?", (cache_key.strip().lower(),)))
+
+
+def add_scheduled_task(label: str, prompt: str, run_at: int, interval_sec: int = 0) -> int:
+    def f(conn):
+        cur = conn.execute(
+            "INSERT INTO scheduled_tasks (label, prompt, run_at, interval_sec, enabled, created_at) "
+            "VALUES (?,?,?,?,1,?)",
+            (label[:100], prompt[:400], int(run_at), max(0, int(interval_sec)), now_ts()),
+        )
+        return int(cur.lastrowid or 0)
+
+    return _run(f, 0)
+
+
+def list_scheduled_tasks() -> list[dict]:
+    def f(conn):
+        rows = conn.execute(
+            "SELECT id, label, prompt, run_at, interval_sec, enabled FROM scheduled_tasks "
+            "WHERE enabled = 1 ORDER BY run_at ASC LIMIT 30"
+        ).fetchall()
+        return [
+            {"id": r[0], "label": r[1], "prompt": r[2], "run_at": r[3], "interval_sec": r[4]}
+            for r in rows
+        ]
+
+    return _run(f, [])
+
+
+def pop_due_scheduled_tasks() -> list[dict]:
+    now = now_ts()
+
+    def f(conn):
+        rows = conn.execute(
+            "SELECT id, label, prompt, run_at, interval_sec FROM scheduled_tasks "
+            "WHERE enabled = 1 AND run_at <= ?",
+            (now,),
+        ).fetchall()
+        due = []
+        for tid, label, prompt, run_at, iv in rows:
+            due.append({"id": tid, "label": label, "prompt": prompt, "interval_sec": iv})
+            if iv and iv > 0:
+                conn.execute("UPDATE scheduled_tasks SET run_at = ? WHERE id = ?", (now + iv, tid))
+            else:
+                conn.execute("UPDATE scheduled_tasks SET enabled = 0 WHERE id = ?", (tid,))
+        return due
+
+    return _run(f, [])
+
+
+def cancel_scheduled_task(task_id: int) -> bool:
+    def f(conn):
+        cur = conn.execute("UPDATE scheduled_tasks SET enabled = 0 WHERE id = ?", (int(task_id),))
+        return cur.rowcount > 0
+
+    return bool(_run(f, False))
+
+
 def query_memory_summary(topic: str, search: str) -> str:
     t = topic.strip().lower()
     out: dict = {}
@@ -511,5 +697,7 @@ def query_memory_summary(topic: str, search: str) -> str:
                     {"name": a, "description": b, "uses": c} for a, b, c in conn.execute(
                         "SELECT name, description, use_count FROM custom_skills "
                         "ORDER BY use_count DESC LIMIT 20")]
+            if t in ("all", "sessions"):
+                out["agent_sessions"] = list_agent_sessions(12)
         _run(f)
     return _jdumps(out)

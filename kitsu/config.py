@@ -120,6 +120,13 @@ class RecommendedModel:
 
 RECOMMENDED_MODELS = [
     RecommendedModel(
+        name="ByteDance UI-TARS 1.5 (7B)",
+        query="UI-TARS-1.5-7B",
+        vram="~5.8 GB (Q4_K_M + mmproj)",
+        badge="GUI Kontrol Lideri (RTX 4060)",
+        notes="Ekran goruntusunden dogrudan piksel bazli tiklama, yazma ve masaustu kontrolu icin ozel egitimli model.",
+    ),
+    RecommendedModel(
         name="Qwen2.5-VL-7B-Instruct (GGUF Q4_K_M)",
         query="Qwen2.5-VL-7B-Instruct",
         vram="~5.5 - 6.5 GB VRAM",

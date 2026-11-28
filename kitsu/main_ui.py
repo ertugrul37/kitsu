@@ -914,6 +914,22 @@ class SettingsHub(QWidget):
         r3.addLayout(seg)
         cv.addLayout(r3)
         v.addWidget(card)
+        v.addSpacing(6)
+        v.addWidget(self._cap("AJAN, MCP & BECERILER"))
+        card_ext, ce = self._card()
+        r_ext = QHBoxLayout()
+        r_ext.setSpacing(8)
+        b_mcp = QPushButton("MCP Ayarlari")
+        b_mcp.clicked.connect(lambda: win_tools.shell_open(str(__import__("kitsu.mcp_client", fromlist=["ensure_mcp_config"]).ensure_mcp_config())))
+        b_sk = QPushButton("SKILL.md Klasoru")
+        b_sk.clicked.connect(lambda: win_tools.shell_open(str(__import__("kitsu.workspace_tools", fromlist=["skills_dir"]).skills_dir())))
+        b_rep = QPushButton("Son Gorevi Tekrarla")
+        b_rep.clicked.connect(lambda: self.app.submit_prompt("son oturumu tekrar oynat", True))
+        for bt in (b_mcp, b_sk, b_rep):
+            r_ext.addWidget(bt)
+        r_ext.addStretch(1)
+        ce.addLayout(r_ext)
+        v.addWidget(card_ext)
         v.addStretch(1)
         self.pages["general"] = w
 
@@ -1334,6 +1350,68 @@ class TargetFrameOverlay(QWidget):
         paint_kitsu_character(p, QPointF(fox_center.x(), fox_center.y() + 1.0), 0.44, t, self.blink, 0.0, 0.0, self.mood, False, False)
 
 
+class ClickHighlightOverlay(QWidget):
+    """Click-through animated Fox-amber target ring shown at (x, y) right before GUIAgent clicks/drags."""
+
+    SIZE = 128
+
+    def __init__(self):
+        super().__init__(
+            None,
+            Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowTransparentForInput,
+        )
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setWindowTitle("KitsuClickMarker")
+        self._label = ""
+        self._start = 0.0
+        self._dur = 0.68
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+        self.resize(self.SIZE, self.SIZE)
+        self.hide()
+
+    def trigger(self, x: int, y: int, label: str = "click"):
+        self._label = (label or "click")[:16]
+        self._start = time.monotonic()
+        self.move(int(x - self.SIZE // 2), int(y - self.SIZE // 2))
+        self.show()
+        self.raise_()
+        try:
+            hwnd = int(self.winId())
+            u32 = ctypes.windll.user32
+            ex = u32.GetWindowLongW(hwnd, -20)
+            u32.SetWindowLongW(hwnd, -20, ex | 0x00080000 | 0x00000020 | 0x08000000)
+        except Exception:
+            pass
+        self._timer.start(22)
+        self.update()
+
+    def _tick(self):
+        if time.monotonic() - self._start >= self._dur:
+            self._timer.stop()
+            self.hide()
+            return
+        self.update()
+
+    def paintEvent(self, _e):
+        prog = min(1.0, max(0.0, (time.monotonic() - self._start) / self._dur))
+        alpha = int(255 * (1.0 - prog))
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        cx, cy = self.SIZE * 0.5, self.SIZE * 0.5
+        r1 = 10.0 + prog * 38.0
+        r2 = 6.0 + prog * 22.0
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(C(255, 140, 42, alpha), 3.2))
+        p.drawEllipse(QPointF(cx, cy), r1, r1)
+        p.setPen(QPen(C(255, 224, 130, alpha), 2.0))
+        p.drawEllipse(QPointF(cx, cy), r2, r2)
+        circle(p, QPointF(cx, cy), 4.2, C(255, 110, 32, alpha))
+        if self._label:
+            draw_text(p, cx, cy + r1 + 11, self._label, 9.5, C(255, 232, 185, alpha), "c")
+
+
 # ---------------------------------------------------------------- Main notch
 class KitsuApp(QWidget):
     def __init__(self):
@@ -1433,6 +1511,9 @@ class KitsuApp(QWidget):
         self.toast = Toast()
         self.drop_overlay = FoxDropOverlay()
         self.target_frame = TargetFrameOverlay()
+        self.click_marker = ClickHighlightOverlay()
+        self.step_progress = (0, 0, "")
+        self.pending_approval = None
         self.hub = SettingsHub(self)
 
         self.prompt_edit = QLineEdit(self)
@@ -1456,6 +1537,11 @@ class KitsuApp(QWidget):
         # Always-on continuous microphone listening on startup
         if not os.environ.get("KITSU_NO_MIC"):
             self.toggle_voice()
+
+        # Local background scheduler (Eigent-inspired reminders & timed tasks)
+        from kitsu.workspace_tools import LocalScheduler
+        self._sched_q = queue.Queue()
+        self.scheduler = LocalScheduler(lambda item: self._sched_q.put(item)).start()
 
     # ----- background threads
     def _bg_sync(self):
@@ -1855,6 +1941,14 @@ class KitsuApp(QWidget):
             k, pl = ev.kind, ev.payload
             if k == "State":
                 self.mood, self.status_text = pl[0], pl[1]
+            elif k == "StepProgress":
+                self.step_progress = (int(pl[0]), int(pl[1]), str(pl[2]))
+            elif k == "ClickMarker":
+                self.click_marker.trigger(int(pl[0]), int(pl[1]), str(pl[2]))
+            elif k == "ApprovalRequest":
+                self.pending_approval = (str(pl[0]), str(pl[1]), str(pl[2]))
+                if self.view == COLLAPSED:
+                    self.set_view(HOME)
             elif k == "ToolLog":
                 self.chat_items.append(("tool", f"[OK] {pl[0]}: {str(pl[1])[:120]}"))
             elif k == "Reply":
@@ -1870,6 +1964,8 @@ class KitsuApp(QWidget):
                     voice_engine.speak_async(msg, self.cfg.voice_gender, self.voice_q, lang=self.cfg.language)
             elif k == "Finished":
                 self.agent_running = False
+                self.step_progress = (0, 0, "")
+                self.pending_approval = None
                 if self.history_q is not None:
                     try:
                         self.history = self.history_q.get_nowait()
@@ -1908,6 +2004,17 @@ class KitsuApp(QWidget):
                         self.mood, self.status_text = "listening", "Dinliyor"
                 else:
                     self._idle_state(resume_voice=False)
+        while hasattr(self, "_sched_q"):
+            try:
+                due = self._sched_q.get_nowait()
+            except queue.Empty:
+                break
+            pr = str(due.get("prompt", "")).strip()
+            lbl = str(due.get("label", "Hatirlatici")).strip()
+            if pr and not self.agent_running:
+                self.submit_prompt(pr, False)
+            elif lbl:
+                self.chat_items.append(("assistant", f"Hatirlatici: {lbl}"))
 
     def _idle_state(self, resume_voice):
         if self.voice_handle and resume_voice:
@@ -2225,6 +2332,50 @@ class KitsuApp(QWidget):
             self._paint_home(p, w, h)
         else:
             self._paint_stage_views(p, w, h)
+        if self.pending_approval is not None:
+            self._paint_approval_card(p, w, h)
+
+    def _toggle_agent_pause(self):
+        from kitsu import gui_agent
+        if gui_agent.ACTIVE_CONTROLLER.is_paused:
+            gui_agent.ACTIVE_CONTROLLER.resume()
+            self.status_text = "Devam ediyor..."
+        else:
+            gui_agent.ACTIVE_CONTROLLER.pause()
+            self.status_text = "Duraklatildi"
+
+    def _stop_agent_now(self):
+        from kitsu import gui_agent
+        gui_agent.ACTIVE_CONTROLLER.stop()
+        self.pending_approval = None
+        self.step_progress = (0, 0, "")
+        self.status_text = "Durduruluyor..."
+
+    def _resolve_approval(self, ok: bool):
+        from kitsu import gui_agent
+        pa = self.pending_approval
+        self.pending_approval = None
+        if pa is not None:
+            gui_agent.ACTIVE_CONTROLLER.resolve_approval(pa[0], ok)
+
+    def _paint_approval_card(self, p, w, h):
+        req_id, title, detail = self.pending_approval
+        _ = req_id
+        card = QRectF(18, 48, w - 36, min(132.0, h - 58))
+        rrect(p, card, 14.0, fill=C(16, 11, 9, 248), stroke=ACCENT_FOX, width=1.8)
+        draw_text(p, card.left() + 14, card.top() + 20, title, 12.5, ACCENT_FOX)
+        elided = QFontMetricsF(font_px(11.0)).elidedText(detail, Qt.ElideRight, card.width() - 28)
+        draw_text(p, card.left() + 14, card.top() + 44, elided, 11.0, TEXT_WHITE)
+        bw, bh = 104.0, 28.0
+        by = card.bottom() - bh - 12
+        ok_r = QRectF(card.right() - bw * 2 - 22, by, bw, bh)
+        no_r = QRectF(card.right() - bw - 12, by, bw, bh)
+        rrect(p, ok_r, 8.0, fill=C(26, 94, 58) if self.hovered(ok_r) else C(20, 74, 46), stroke=ACCENT_MINT, width=1.2)
+        draw_text(p, ok_r.center().x(), ok_r.center().y(), "Onayla", 11.0, TEXT_WHITE, "c")
+        self.hit(ok_r, lambda: self._resolve_approval(True))
+        rrect(p, no_r, 8.0, fill=C(120, 32, 32) if self.hovered(no_r) else C(88, 24, 24), stroke=ACCENT_CRIMSON, width=1.2)
+        draw_text(p, no_r.center().x(), no_r.center().y(), "Reddet", 11.0, TEXT_WHITE, "c")
+        self.hit(no_r, lambda: self._resolve_approval(False))
 
     def _icon(self, p, x, y, kind, active, active_col, cb):
         r = QRectF(x, y, 34, 26)
@@ -2288,7 +2439,25 @@ class KitsuApp(QWidget):
         spk_on = bool(self.cfg.voice_auto_speak)
         self._icon(p, w - 10 - 114, y, "voice", spk_on, ACCENT_FOX if spk_on else TEXT_DIM, self._toggle_auto_speak)
         self._icon(p, w - 10 - 154, y, "settings", self.hub.isVisible(), ACCENT_FOX, self.toggle_hub)
-        circle(p, QPointF(w / 2, y + 13), 3.2, C(34, 24, 20))
+        if self.agent_running:
+            from kitsu import gui_agent
+            paused = gui_agent.ACTIVE_CONTROLLER.is_paused
+            st_cur, st_tot, _st_lbl = self.step_progress
+            cx = w * 0.5
+            badge_txt = f"Adim {st_cur}/{st_tot}" if st_tot > 0 else "Calisiyor"
+            pr = QRectF(cx - 106, y + 3, 72, 20)
+            br = QRectF(cx - 28, y + 3, 62, 20)
+            sr = QRectF(cx + 40, y + 3, 64, 20)
+            rrect(p, pr, 9.0, fill=C(28, 20, 16), stroke=C(255, 138, 42, 120), width=1.0)
+            draw_text(p, pr.center().x(), pr.center().y(), badge_txt, 9.5, ACCENT_FOX, "c")
+            rrect(p, br, 9.0, fill=C(46, 36, 18) if self.hovered(br) else C(30, 24, 16), stroke=ACCENT_YELLOW, width=1.0)
+            draw_text(p, br.center().x(), br.center().y(), "Devam" if paused else "Duraklat", 9.5, ACCENT_YELLOW, "c")
+            self.hit(br, self._toggle_agent_pause)
+            rrect(p, sr, 9.0, fill=C(92, 26, 26) if self.hovered(sr) else C(58, 20, 20), stroke=ACCENT_CRIMSON, width=1.0)
+            draw_text(p, sr.center().x(), sr.center().y(), "Durdur", 9.5, TEXT_WHITE, "c")
+            self.hit(sr, self._stop_agent_now)
+        else:
+            circle(p, QPointF(w / 2, y + 13), 3.2, C(34, 24, 20))
 
     def _stage_rect(self, w, h):
         return QRectF(10, 44, w - 20, h - 6 - 44)
@@ -2654,15 +2823,21 @@ class KitsuApp(QWidget):
             self.macro_recorder.stop()
         except Exception:
             pass
-        for h in (self.live_handle, self.voice_handle):
+        for h in (self.live_handle, self.voice_handle, getattr(self, "scheduler", None)):
             try:
                 if h:
                     h.stop()
             except Exception:
                 pass
+        try:
+            from kitsu import gui_agent
+            gui_agent.ACTIVE_CONTROLLER.stop()
+        except Exception:
+            pass
         self.toast.close()
         self.drop_overlay.close()
         self.target_frame.close()
+        self.click_marker.close()
         self.hub.close()
         super().closeEvent(e)
 

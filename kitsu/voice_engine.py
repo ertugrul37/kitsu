@@ -78,7 +78,7 @@ def clean_for_speech(text: str) -> str:
     s = re.sub(r"```.*?```", " ", text, flags=re.S)
     s = "".join(c for c in s if ord(c) < 0x2600 and c not in "*_#`~>|")
     s = " ".join(s.split())
-    return s[:260]
+    return s[:155]
 
 
 def synthesize_wav(text: str, voice_gender: str, out_wav=None) -> bytes:
